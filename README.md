@@ -1,5 +1,12 @@
 # KoolGPT
 
+[![Release KoolGPT](https://github.com/KoolBhushan/KoolGPT/actions/workflows/release.yml/badge.svg)](https://github.com/KoolBhushan/KoolGPT/actions/workflows/release.yml)
+![Platform](https://img.shields.io/badge/Platform-Android%2010%2B%20(API%2029%2B)-0078D4?logo=android&logoColor=white)
+![UI](https://img.shields.io/badge/UI-Jetpack%20Compose%20%7C%20Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![Runtime](https://img.shields.io/badge/Runtime-llama.cpp%20(GGUF)-512BD4)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-7F52FF?logo=kotlin&logoColor=white)
+[![License](https://img.shields.io/github/license/KoolBhushan/KoolGPT?color=84CC16)](LICENSE)
+
 **KoolGPT** is a private, offline-first personal AI assistant for Android that runs GGUF Large Language Models directly on-device using `llama.cpp`.
 
 ## Highlights
