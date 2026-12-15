@@ -43,9 +43,10 @@ KoolGPT/
    ```bash
    git clone https://github.com/KoolBhushan/KoolGPT.git
    cd KoolGPT
-   git clone --depth 1 https://github.com/ggml-org/llama.cpp.git third_party/llama.cpp
-   git -C third_party/llama.cpp fetch --depth 1 origin 4530d1c
-   git -C third_party/llama.cpp checkout 4530d1c
+   git init third_party/llama.cpp
+   git -C third_party/llama.cpp remote add origin https://github.com/ggml-org/llama.cpp.git
+   git -C third_party/llama.cpp fetch --depth 1 origin 4530d1c836d84d77a9956e2f2d7d575cf0ccb0b2
+   git -C third_party/llama.cpp checkout FETCH_HEAD
    ```
 2. **Prerequisites**: JDK 17, Android SDK (`compileSdk 35`, `minSdk 29`), Android NDK `27.0.12077973`, CMake `3.22.1`.
 3. **Build & Test**:
