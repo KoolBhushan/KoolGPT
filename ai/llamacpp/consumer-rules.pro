@@ -1,0 +1,1 @@
+-keep class com.koolgpt.ai.llamacpp.LlamaCppNativeBridge { *; }
