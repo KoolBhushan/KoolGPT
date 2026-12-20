@@ -26,7 +26,7 @@ class ChatTemplateManager @Inject constructor() {
         )
         ChatTemplateType.LLAMA3 -> ChatTemplateSpec(
             stopSequences = listOf("<|eot_id|>", "<|end_of_text|>"),
-            formatSystem = { "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n$it<|eot_id|>" },
+            formatSystem = { "<|start_header_id|>system<|end_header_id|>\n\n$it<|eot_id|>" },
             formatUser = { "<|start_header_id|>user<|end_header_id|>\n\n$it<|eot_id|>" },
             formatAssistant = { "<|start_header_id|>assistant<|end_header_id|>\n\n$it<|eot_id|>" },
             assistantPrefix = "<|start_header_id|>assistant<|end_header_id|>\n\n"

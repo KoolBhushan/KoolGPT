@@ -61,6 +61,12 @@ class LlamaCppInferenceEngine @Inject constructor(
     @Volatile
     private var loadedPath: String? = null
 
+    @Volatile
+    private var activeGpuLayers: Int = 0
+
+    @Volatile
+    private var activeGpuAvailable: Boolean = false
+
     override suspend fun loadModel(
         modelPath: String,
         configuration: ModelConfiguration
@@ -84,7 +90,8 @@ class LlamaCppInferenceEngine @Inject constructor(
             }
 
             _loadState.value = ModelLoadState.Loading(modelName = modelName, progress = 0.2f)
-            bridge.nativeInit(context.applicationInfo.nativeLibraryDir)
+            val openClCacheDir = File(context.cacheDir, "opencl_cache").apply { mkdirs() }.absolutePath
+            bridge.nativeInit(context.applicationInfo.nativeLibraryDir, openClCacheDir)
 
             val registeredBackends = runCatching { bridge.nativeGetActiveBackend() }.getOrDefault("CPU")
             val gpuAvailable = registeredBackends.contains("Vulkan", ignoreCase = true) ||
@@ -92,16 +99,28 @@ class LlamaCppInferenceEngine @Inject constructor(
             val npuBackendActive = registeredBackends.contains("HTP", ignoreCase = true) ||
                 registeredBackends.contains("Hexagon", ignoreCase = true) ||
                 registeredBackends.contains("QNN", ignoreCase = true)
-            val effectiveGpuLayers = if (gpuAvailable) configuration.gpuLayers else 0
+            var effectiveGpuLayers = if (gpuAvailable) configuration.gpuLayers else 0
 
             _loadState.value = ModelLoadState.Loading(modelName = modelName, progress = 0.5f)
             val loadStartMs = System.currentTimeMillis()
-            val rc = bridge.nativeLoadModel(
+            var rc = bridge.nativeLoadModel(
                 modelPath = file.absolutePath,
                 contextSize = configuration.contextSize,
                 threadCount = configuration.threadCount,
                 gpuLayers = effectiveGpuLayers
             )
+
+            // Safe CPU fallback if GPU layer allocation fails on device
+            if (rc != 0 && effectiveGpuLayers > 0) {
+                Timber.w("GPU offload load failed (rc=$rc, layers=$effectiveGpuLayers); retrying on CPU")
+                effectiveGpuLayers = 0
+                rc = bridge.nativeLoadModel(
+                    modelPath = file.absolutePath,
+                    contextSize = configuration.contextSize,
+                    threadCount = configuration.threadCount,
+                    gpuLayers = 0
+                )
+            }
             val loadElapsedMs = System.currentTimeMillis() - loadStartMs
 
             if (rc != 0) {
@@ -111,12 +130,16 @@ class LlamaCppInferenceEngine @Inject constructor(
                     else -> "Native model load failed with code $rc."
                 }
                 loadedPath = null
+                activeGpuLayers = 0
+                activeGpuAvailable = false
                 _loadState.value = ModelLoadState.Error(msg)
                 throw IllegalStateException(msg)
             }
 
             val actualCtx = runCatching { bridge.nativeGetContextSize() }.getOrDefault(configuration.contextSize)
             loadedPath = file.absolutePath
+            activeGpuLayers = effectiveGpuLayers
+            activeGpuAvailable = gpuAvailable
             _loadState.value = ModelLoadState.Loaded(
                 modelName = modelName,
                 modelPath = file.absolutePath
@@ -194,12 +217,17 @@ class LlamaCppInferenceEngine @Inject constructor(
 
             val totalMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
             val tps = tokensGenerated * 1000f / totalMs.toFloat()
+            val usedBackend = if (activeGpuAvailable && activeGpuLayers > 0) {
+                InferenceBackend.OPENCL
+            } else {
+                InferenceBackend.CPU
+            }
             val metrics = GenerationMetrics(
                 timeToFirstTokenMs = firstTokenMs,
                 totalTimeMs = totalMs,
                 tokensGenerated = tokensGenerated,
                 tokensPerSecond = tps,
-                backendUsed = InferenceBackend.CPU
+                backendUsed = usedBackend
             )
 
             _diagnostics.update { current ->

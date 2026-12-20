@@ -3,12 +3,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer rounded chat bubble -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,30 L74,30 C78.4,30 82,33.6 82,38 L82,64 C82,68.4 78.4,72 74,72 L52,72 L38,82 L38,72 L34,72 C29.6,72 26,68.4 26,64 L26,38 C26,33.6 29.6,30 34,30 Z" />
-    <!-- Inner AI spark star -->
-    <path
-        android:fillColor="#0E6BA8"
-        android:pathData="M54,39 L57.2,47.8 L66,51 L57.2,54.2 L54,63 L50.8,54.2 L42,51 L50.8,47.8 Z" />
+    <!-- Material AutoAwesome (3 sparkles) scaled 2.25x and centered in 108dp adaptive safe zone -->
+    <group
+        android:translateX="27"
+        android:translateY="27"
+        android:scaleX="2.25"
+        android:scaleY="2.25">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15zM11.5,9.5L9,4L6.5,9.5L1,12l5.5,2.5L9,20l2.5,-5.5L17,12L11.5,9.5zM9.99,12.99L9,15.17l-0.99,-2.18L5.83,12l2.18,-0.99L9,8.83l0.99,2.18L12.17,12L9.99,12.99z" />
+    </group>
 </vector>

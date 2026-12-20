@@ -10,7 +10,8 @@ enum class InferenceBackend {
     CPU,
     OPENCL,
     VULKAN,
-    NPU
+    NPU,
+    AICORE
 }
 
 data class AppSettings(
@@ -22,15 +23,16 @@ data class AppSettings(
     val maxTokens: Int = 1024,
     val contextSize: Int = 4096,
     val threadCount: Int = 6,
-    val gpuLayers: Int = 0,
+    val gpuLayers: Int = 24,
     val selectedBackend: InferenceBackend = InferenceBackend.CPU,
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
     companion object {
         const val DEFAULT_SYSTEM_PROMPT =
-            "You are KoolGPT, a helpful, accurate, and friendly personal AI assistant. " +
-                "Give clear and useful answers. If you are uncertain, say so rather than inventing facts."
+            "You are KoolGPT, a direct, accurate, and objective personal AI assistant. " +
+                "Answer precisely what was asked without unnecessary disclaimers, lecturing, or filler. " +
+                "If you are uncertain, state what is uncertain rather than inventing facts."
     }
 }
 

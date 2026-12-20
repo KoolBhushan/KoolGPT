@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,11 +26,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +43,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.koolgpt.core.ui.theme.KoolGptGradients
 import com.koolgpt.core.ui.theme.LocalIsDarkTheme
+import com.koolgpt.domain.engine.ModelLoadState
+import com.koolgpt.domain.model.InferenceBackend
 import com.koolgpt.domain.model.ThemeMode
 import kotlin.math.roundToInt
 
@@ -50,11 +57,19 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
     val diag = state.diagnostics
+    val snackbarHostState = remember { SnackbarHostState() }
     val isDark = LocalIsDarkTheme.current
     val backdrop = if (isDark) KoolGptGradients.ScreenBackdropDark else KoolGptGradients.ScreenBackdropLight
     val cardColors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.78f else 0.94f)
     )
+
+    LaunchedEffect(state.statusMessage) {
+        state.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissStatusMessage()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -64,6 +79,7 @@ fun SettingsScreen(
         Scaffold(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -116,6 +132,52 @@ fun SettingsScreen(
                                 "System RAM",
                                 "${diag.availableSystemRamMb} MB free / ${diag.totalSystemRamMb} MB total"
                             )
+                        }
+                    }
+                }
+
+                item {
+                    Card(modifier = Modifier.fillMaxWidth(), colors = cardColors) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "Inference Backend",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Choose between local GGUF models (llama.cpp) or system Gemini Nano via Android AICore.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = settings.selectedBackend != InferenceBackend.AICORE,
+                                    onClick = { viewModel.setBackend(InferenceBackend.CPU) },
+                                    label = { Text("Local GGUF (llama.cpp)") }
+                                )
+                                FilterChip(
+                                    selected = settings.selectedBackend == InferenceBackend.AICORE,
+                                    onClick = { viewModel.setBackend(InferenceBackend.AICORE) },
+                                    label = { Text("Gemini Nano (AICore)") }
+                                )
+                            }
+                            if (settings.selectedBackend == InferenceBackend.AICORE) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = viewModel::initializeAiCore,
+                                    enabled = state.loadState !is ModelLoadState.Loading
+                                ) {
+                                    Text(
+                                        when (state.loadState) {
+                                            is ModelLoadState.Loading -> "Preparing Gemini Nano…"
+                                            is ModelLoadState.Loaded -> "Gemini Nano Ready"
+                                            else -> "Initialize Gemini Nano"
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

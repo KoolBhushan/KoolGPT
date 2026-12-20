@@ -3,6 +3,8 @@ package com.koolgpt.presentation.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.koolgpt.domain.engine.InferenceEngine
+import com.koolgpt.domain.engine.ModelConfiguration
+import com.koolgpt.domain.engine.ModelLoadState
 import com.koolgpt.domain.model.AppSettings
 import com.koolgpt.domain.model.InferenceBackend
 import com.koolgpt.domain.model.RuntimeDiagnostics
@@ -11,6 +13,7 @@ import com.koolgpt.domain.repository.ConversationRepository
 import com.koolgpt.domain.repository.SettingsRepository
 import com.koolgpt.domain.usecase.UpdateModelSettingsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,7 +23,9 @@ import javax.inject.Inject
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
-    val diagnostics: RuntimeDiagnostics = RuntimeDiagnostics()
+    val diagnostics: RuntimeDiagnostics = RuntimeDiagnostics(),
+    val loadState: ModelLoadState = ModelLoadState.Unloaded,
+    val statusMessage: String? = null
 )
 
 @HiltViewModel
@@ -28,16 +33,22 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val conversationRepository: ConversationRepository,
     private val updateModelSettingsUseCase: UpdateModelSettingsUseCase,
-    inferenceEngine: InferenceEngine
+    private val inferenceEngine: InferenceEngine
 ) : ViewModel() {
+
+    private val statusMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.observeSettings(),
-        inferenceEngine.diagnostics
-    ) { settings, diagnostics ->
+        inferenceEngine.diagnostics,
+        inferenceEngine.loadState,
+        statusMessage
+    ) { settings, diagnostics, loadState, msg ->
         SettingsUiState(
             settings = settings,
-            diagnostics = diagnostics
+            diagnostics = diagnostics,
+            loadState = loadState,
+            statusMessage = msg
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,7 +95,27 @@ class SettingsViewModel @Inject constructor(
     fun setBackend(backend: InferenceBackend) {
         viewModelScope.launch {
             settingsRepository.updateBackend(backend)
+            if (backend == InferenceBackend.AICORE) {
+                initializeAiCore()
+            }
         }
+    }
+
+    fun initializeAiCore() {
+        viewModelScope.launch {
+            runCatching {
+                inferenceEngine.loadModel("aicore://gemini-nano", ModelConfiguration())
+            }.onSuccess {
+                statusMessage.value = "Gemini Nano (AICore) is ready."
+            }.onFailure { err ->
+                settingsRepository.updateBackend(InferenceBackend.CPU)
+                statusMessage.value = "${err.message ?: "AICore unavailable."} Switched back to Local GGUF (llama.cpp)."
+            }
+        }
+    }
+
+    fun dismissStatusMessage() {
+        statusMessage.value = null
     }
 
     fun clearAllConversations() {
