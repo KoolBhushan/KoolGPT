@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -200,6 +201,7 @@ fun ChatScreen(
                 ChatInputBar(
                     text = state.inputText,
                     isGenerating = state.isGenerating,
+                    isDark = isDark,
                     onTextChanged = viewModel::onInputChanged,
                     onSend = { viewModel.sendMessage() },
                     onStop = viewModel::stopGeneration
@@ -531,13 +533,14 @@ private fun MessageBubble(
 private fun ChatInputBar(
     text: String,
     isGenerating: Boolean,
+    isDark: Boolean,
     onTextChanged: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-        tonalElevation = 4.dp,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -550,6 +553,7 @@ private fun ChatInputBar(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val fieldContainer = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.32f else 0.72f)
             OutlinedTextField(
                 value = text,
                 onValueChange = onTextChanged,
@@ -557,6 +561,9 @@ private fun ChatInputBar(
                 maxLines = 5,
                 shape = RoundedCornerShape(26.dp),
                 colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = fieldContainer,
+                    unfocusedContainerColor = fieldContainer,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                 ),
                 modifier = Modifier.weight(1f)
@@ -581,22 +588,16 @@ private fun ChatInputBar(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .alpha(if (canSend) 1f else 0.45f)
                         .clip(CircleShape)
-                        .then(
-                            if (canSend) {
-                                Modifier
-                                    .background(KoolGptGradients.BrandPrimary)
-                                    .clickable(onClick = onSend)
-                            } else {
-                                Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                            }
-                        ),
+                        .background(KoolGptGradients.BrandPrimary)
+                        .then(if (canSend) Modifier.clickable(onClick = onSend) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
                         contentDescription = "Send",
-                        tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = Color.White
                     )
                 }
             }

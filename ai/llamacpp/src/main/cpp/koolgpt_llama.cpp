@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <algorithm>
+#include <cstdlib>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -78,10 +79,18 @@ JNIEXPORT void JNICALL
 Java_com_koolgpt_ai_llamacpp_LlamaCppNativeBridge_nativeInit(
     JNIEnv *env,
     jobject /*thiz*/,
-    jstring native_lib_dir
+    jstring native_lib_dir,
+    jstring opencl_cache_dir
 ) {
     std::lock_guard<std::mutex> lock(g_native_mutex);
     if (g_backend_initialized) return;
+
+    const char *cache_dir = env->GetStringUTFChars(opencl_cache_dir, nullptr);
+    if (cache_dir) {
+        setenv("GGML_OPENCL_KERNEL_CACHE_DIR", cache_dir, 1);
+        LOGi("OpenCL kernel cache dir set to %s", cache_dir);
+        env->ReleaseStringUTFChars(opencl_cache_dir, cache_dir);
+    }
 
     llama_log_set(koolgpt_android_log_callback, nullptr);
 

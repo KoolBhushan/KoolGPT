@@ -4,12 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.koolgpt.domain.engine.GenerationEvent
 import com.koolgpt.domain.engine.InferenceEngine
+import com.koolgpt.domain.engine.ModelConfiguration
 import com.koolgpt.domain.engine.ModelLoadState
+import com.koolgpt.domain.model.AppSettings
 import com.koolgpt.domain.model.ChatMessage
-import com.koolgpt.domain.model.GenerationStatus
+import com.koolgpt.domain.model.InferenceBackend
 import com.koolgpt.domain.model.MessageRole
 import com.koolgpt.domain.repository.ConversationRepository
 import com.koolgpt.domain.repository.ModelRepository
+import com.koolgpt.domain.repository.SettingsRepository
 import com.koolgpt.domain.usecase.LoadModelUseCase
 import com.koolgpt.domain.usecase.SendMessageUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +43,7 @@ data class ChatUiState(
 class ChatViewModel @Inject constructor(
     private val conversationRepository: ConversationRepository,
     private val modelRepository: ModelRepository,
+    private val settingsRepository: SettingsRepository,
     private val inferenceEngine: InferenceEngine,
     private val sendMessageUseCase: SendMessageUseCase,
     private val loadModelUseCase: LoadModelUseCase
@@ -64,6 +68,7 @@ class ChatViewModel @Inject constructor(
         isGenerating,
         inferenceEngine.loadState,
         modelRepository.observeModels(),
+        settingsRepository.observeSettings(),
         errorMessage
     ) { values ->
         val convoId = values[0] as String?
@@ -74,12 +79,14 @@ class ChatViewModel @Inject constructor(
         val loadState = values[4] as ModelLoadState
         @Suppress("UNCHECKED_CAST")
         val models = values[5] as List<com.koolgpt.domain.model.AiModel>
-        val error = values[6] as String?
+        val settings = values[6] as AppSettings
+        val error = values[7] as String?
 
         val defaultModel = models.firstOrNull { it.isDefault } ?: models.firstOrNull { it.isDownloaded }
-        val modelName = when (loadState) {
-            is ModelLoadState.Loaded -> loadState.modelName
-            is ModelLoadState.Loading -> loadState.modelName
+        val modelName = when {
+            loadState is ModelLoadState.Loaded -> loadState.modelName
+            loadState is ModelLoadState.Loading -> loadState.modelName
+            settings.selectedBackend == InferenceBackend.AICORE -> "Gemini Nano (AICore)"
             else -> defaultModel?.name ?: "No model selected"
         }
 
@@ -102,9 +109,16 @@ class ChatViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             if (!inferenceEngine.isModelLoaded()) {
-                val defaultModel = modelRepository.getDefaultModel()
-                if (defaultModel != null) {
-                    loadModelUseCase(defaultModel.id)
+                val settings = settingsRepository.getSettings()
+                if (settings.selectedBackend == InferenceBackend.AICORE) {
+                    runCatching {
+                        inferenceEngine.loadModel("aicore://gemini-nano", ModelConfiguration())
+                    }
+                } else {
+                    val defaultModel = modelRepository.getDefaultModel()
+                    if (defaultModel != null) {
+                        loadModelUseCase(defaultModel.id)
+                    }
                 }
             }
         }

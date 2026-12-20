@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":ai:api"))
+    implementation(project(":ai:aicore"))
     implementation(project(":ai:llamacpp"))
 
     implementation(libs.androidx.core.ktx)

@@ -201,6 +201,14 @@ class RoomModelRepository @Inject constructor(
             if (existing.isEmpty()) {
                 modelDao.upsertAll(DefaultModelCatalogue.initialModels.map { it.toEntity() })
             } else {
+                val existingIds = existing.map { it.id }.toSet()
+                val newModels = DefaultModelCatalogue.initialModels
+                    .filterNot { it.id in existingIds }
+                    .map { it.toEntity() }
+                if (newModels.isNotEmpty()) {
+                    modelDao.upsertAll(newModels)
+                }
+
                 // Reconcile disk state so deleted files aren't marked downloaded.
                 existing.forEach { entity ->
                     if (entity.isDownloaded) {

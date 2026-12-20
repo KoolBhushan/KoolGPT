@@ -7,6 +7,7 @@ import com.koolgpt.domain.engine.PromptFormatter
 import com.koolgpt.domain.model.ChatMessage
 import com.koolgpt.domain.model.ChatTemplateType
 import com.koolgpt.domain.model.GenerationStatus
+import com.koolgpt.domain.model.InferenceBackend
 import com.koolgpt.domain.model.MessageRole
 import com.koolgpt.domain.repository.ConversationRepository
 import com.koolgpt.domain.repository.ModelRepository
@@ -60,10 +61,16 @@ class SendMessageUseCase @Inject constructor(
         )
         conversationRepository.saveMessage(assistantPlaceholder)
 
+        val templateType = if (settings.selectedBackend == InferenceBackend.AICORE) {
+            ChatTemplateType.PLAIN
+        } else {
+            activeModel?.chatTemplateType ?: ChatTemplateType.CHATML
+        }
+
         val formatted = promptFormatter.format(
             systemPrompt = settings.systemPrompt,
             messages = existingHistory,
-            templateType = activeModel?.chatTemplateType ?: ChatTemplateType.CHATML,
+            templateType = templateType,
             maxContextTokens = settings.contextSize,
             reservedOutputTokens = settings.maxTokens
         )

@@ -24,7 +24,7 @@ class LlamaCppNativeBridge {
         }
     }
 
-    external fun nativeInit(nativeLibDir: String)
+    external fun nativeInit(nativeLibDir: String, openclCacheDir: String)
 
     external fun nativeLoadModel(
         modelPath: String,
